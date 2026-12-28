@@ -1,0 +1,14 @@
+Godot Engine v4.5.1.stable.official.f62fdbde1 - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 566.07 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 4050 Laptop GPU
+
+window=(672, 476)
+start L1 moves=0 nodes=0 won=false
+turn L1 moves=1 nodes=0 won=false
+first L1 moves=2 nodes=0 won=true
+shortcut L2 moves=1 nodes=0 won=false
+second L2 moves=4 nodes=2 won=true
+focus L3 moves=0 nodes=2 won=false
+shortcut L3 moves=3 nodes=1 won=false
+final L3 moves=6 nodes=3 won=true
+replay L1 moves=0 nodes=0 won=false
+PASS rendered input

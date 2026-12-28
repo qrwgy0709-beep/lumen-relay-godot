@@ -1,0 +1,15 @@
+Godot Engine v4.5.1.stable.official.f62fdbde1 - https://godotengine.org
+
+baseline L1 masks=4 wins=1 min=2 rejected_shortcuts=0
+reference L1 masks=4 wins=1 min=2 rejected_shortcuts=0
+baseline L2 masks=16 wins=1 min=4 rejected_shortcuts=0
+reference L2 masks=64 wins=1 min=4 rejected_shortcuts=16
+baseline L3 masks=64 wins=1 min=6 rejected_shortcuts=0
+reference L3 masks=256 wins=1 min=6 rejected_shortcuts=16
+cycle probe: cells=4 win=false
+replay L1 mask=0 moves=2 won=true
+shortcut L2 mask=8 lit=0/2 win=false
+replay L2 mask=53 moves=4 won=true
+shortcut L3 mask=61 lit=1/3 win=false
+replay L3 mask=18 moves=6 won=true
+PASS 84 baseline + 324 reference, cycle, input and replay
