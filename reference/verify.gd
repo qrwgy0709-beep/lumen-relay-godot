@@ -5,6 +5,14 @@ const SPEC = [[2, 1, [15, 8]], [3, 2, [22, 1, 5, 33, 29, 15]], [2, 1, [0, 28, 18
 const NODES = [[], [32, 2], [17, 30, 11]]
 const INIT = [3, 40, 249]
 const LEGACY = [[2, 1, [15, 8]], [3, 3, [22, 8, 11, 25]], [2, 3, [14, 28, 31, 3, 6, 27]]]
+const BASELINE_CASES = {
+	"tag": "baseline", "boards": LEGACY, "nodes": [[], [], []],
+	"initial": [3, 3, 12], "shortcuts": [0, 0, 0], "live": false,
+}
+const GAME_CASES = {
+	"tag": "reference", "boards": SPEC, "nodes": NODES,
+	"initial": INIT, "shortcuts": [0, 16, 16], "live": true,
+}
 const STEPS = [[15, 8], [22, 5, 33, 29], [0, 28, 32, 25, 26, 12]]
 const SHORTCUT = [[], [15], [18, 26, 12]]
 var game
@@ -65,25 +73,26 @@ func check_geometry(spec: Array, mask: int) -> void:
 		check(next == path[j + 1], "segment %d" % j)
 
 
-func sweep(n: int, baseline: bool) -> void:
-	var spec: Array = LEGACY[n] if baseline else SPEC[n]
-	var nodes: Array = [] if baseline else NODES[n]
-	var initial: int = [3, 3, 12][n] if baseline else INIT[n]
+func sweep(n: int, cases: Dictionary) -> void:
+	var spec: Array = cases.boards[n]
+	var nodes: Array = cases.nodes[n]
+	var initial: int = cases.initial[n]
 	var count: int = 1 << spec[2].size()
 	var best := 99
 	var wins := 0
 	var shortcuts := 0
-	var tag := "baseline" if baseline else "reference"
+	var tag: String = cases.tag
 	game.start(n)
 	for mask in count:
 		context = "%s L%d mask=%d" % [tag, n + 1, mask]
 		var expected := Oracle.expected(spec[0], spec[1], spec[2], mask, nodes)
 		var actual: bool
-		var expected_bits: int = game.bits if baseline else mask
-		if baseline:
+		var expected_bits: int = game.bits
+		if not cases.live:
 			game.path = PackedVector2Array([Vector2(156, 182 + 80 * spec[0])])
 			actual = game.follow_ray(Vector2i(0, spec[0]), Vector2i.RIGHT, spec[2], mask, nodes, spec[1])
 		else:
+			expected_bits = mask
 			game.bits = mask
 			game.refresh()
 			actual = game.won
@@ -102,9 +111,9 @@ func sweep(n: int, baseline: bool) -> void:
 			shortcuts += 1
 	check(wins == 1, "unique winning mask")
 	check(best == STEPS[n].size(), "minimum flips")
-	if not baseline:
+	if cases.live:
 		check(game.PAR[n] == best, "displayed par")
-	check(shortcuts == (16 if not baseline and n > 0 else 0), "rejected shortcuts")
+	check(shortcuts == cases.shortcuts[n], "rejected shortcuts")
 	print(tag, " L", n + 1, " masks=", count, " wins=", wins, " min=", best, " rejected_shortcuts=", shortcuts)
 
 
@@ -271,8 +280,8 @@ func _initialize() -> void:
 	check(game.LEVELS == SPEC and game.BEACONS == NODES and game.INITIAL == INIT, "level contract")
 	check(game.level == 0 and game.bits == 3 and not game.won, "fresh load")
 	for n in 3:
-		sweep(n, true)
-		sweep(n, false)
+		sweep(n, BASELINE_CASES)
+		sweep(n, GAME_CASES)
 		check_transitions(n)
 	probe_cycle()
 	keyboard_check()
