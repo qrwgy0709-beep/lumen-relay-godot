@@ -35,7 +35,17 @@ func inspect_frame(label: String, level: int, moves: int, lit: int, won: bool) -
 
 func _initialize() -> void:
 	create_timer(45).timeout.connect(func(): quit(2))
-	game = preload("res://main.tscn").instantiate()
+	var entry: String = ProjectSettings.get_setting("application/run/main_scene", "")
+	if entry.is_empty() or not ResourceLoader.exists(entry, "PackedScene"):
+		printerr("FAIL missing project entry scene")
+		quit(1)
+		return
+	var scene := load(entry) as PackedScene
+	if scene == null or scene.resource_path != "res://main.tscn":
+		printerr("FAIL expected main.tscn as project entry scene")
+		quit(1)
+		return
+	game = scene.instantiate()
 	root.add_child(game)
 	await process_frame
 	if DisplayServer.get_name() == "headless" or root.size.x * 17 != root.size.y * 24:
@@ -59,6 +69,10 @@ func _initialize() -> void:
 	hit(KEY_M)
 	hit(KEY_RIGHT)
 	await inspect_frame("focus", 2, 0, 2, false)
+	press(Vector2(560, 342))
+	await inspect_frame("node-drop", 2, 1, 1, false)
+	hit(KEY_Z)
+	await inspect_frame("node-undo", 2, 0, 2, false)
 	hit(KEY_M)
 	for pos in [Vector2(560, 342), Vector2(640, 422), Vector2(640, 262)]:
 		press(pos)

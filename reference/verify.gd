@@ -79,6 +79,7 @@ func sweep(n: int, baseline: bool) -> void:
 		context = "%s L%d mask=%d" % [tag, n + 1, mask]
 		var expected := Oracle.expected(spec[0], spec[1], spec[2], mask, nodes)
 		var actual: bool
+		var expected_bits: int = game.bits if baseline else mask
 		if baseline:
 			game.path = PackedVector2Array([Vector2(156, 182 + 80 * spec[0])])
 			actual = game.follow_ray(Vector2i(0, spec[0]), Vector2i.RIGHT, spec[2], mask, nodes, spec[1])
@@ -91,6 +92,7 @@ func sweep(n: int, baseline: bool) -> void:
 				if game.path.has(point(id)):
 					lit += 1
 			check(game.lit_count == lit, "lit count")
+		check(game.bits == expected_bits and game.moves == 0 and game.history.is_empty(), "trace must preserve the puzzle")
 		check(actual == expected, "win vs independent oracle")
 		check_geometry(spec, mask)
 		if actual:
@@ -100,6 +102,8 @@ func sweep(n: int, baseline: bool) -> void:
 			shortcuts += 1
 	check(wins == 1, "unique winning mask")
 	check(best == STEPS[n].size(), "minimum flips")
+	if not baseline:
+		check(game.PAR[n] == best, "displayed par")
 	check(shortcuts == (16 if not baseline and n > 0 else 0), "rejected shortcuts")
 	print(tag, " L", n + 1, " masks=", count, " wins=", wins, " min=", best, " rejected_shortcuts=", shortcuts)
 
@@ -107,10 +111,12 @@ func sweep(n: int, baseline: bool) -> void:
 func probe_cycle() -> void:
 	# Inject a beam inside a square of four reflectors. Boundary launches cannot enter it.
 	context = "internal cycle"
-	game.path = PackedVector2Array()
+	var source := Vector2(240, 222)
+	game.path = PackedVector2Array([source])
 	var result: bool = game.follow_ray(Vector2i.ZERO, Vector2i.UP, [0, 1, 8, 7], 10, [], 0)
-	check(not result and game.path.size() == 4, "repeated state must stop")
-	var cycle_cells: int = game.path.size()
+	var cycle := PackedVector2Array([source, point(0), point(1), point(8), point(7)])
+	check(not result and game.path == cycle, "preserve prefix and stop on repeated state")
+	var cycle_cells: int = game.path.size() - 1
 	game.start(0)
 	print("cycle probe: cells=", cycle_cells, " win=", result)
 
@@ -133,6 +139,59 @@ func keyboard_check() -> void:
 	check(not game.still, "motion on")
 
 
+func snapshot() -> Dictionary:
+	return {
+		"level": game.level, "bits": game.bits, "moves": game.moves,
+		"path": game.path.duplicate(), "lit": game.lit_count,
+		"won": game.won, "history": game.history.duplicate()
+	}
+
+
+func check_transitions(n: int) -> void:
+	# Compare each click to a fresh evaluation of its destination, then reverse it.
+	var mirrors: Array = SPEC[n][2]
+	var states := []
+	game.start(n)
+	for mask in (1 << mirrors.size()):
+		game.bits = mask
+		game.refresh()
+		states.append([game.path.duplicate(), game.lit_count, game.won])
+	var turns := 0
+	var locked := 0
+	for mask in states.size():
+		game.bits = mask
+		game.refresh()
+		var before := snapshot()
+		for k in mirrors.size():
+			context = "L%d mask=%d mirror=%d" % [n + 1, mask, k]
+			click(point(mirrors[k]))
+			if states[mask][2]:
+				check(snapshot() == before, "solved state must stay locked")
+				locked += 1
+				continue
+			var dest := mask ^ (1 << k)
+			check(game.bits == dest and game.moves == 1, "wrong mirror or step")
+			check([game.path, game.lit_count, game.won] == states[dest], "post-turn signal")
+			key(KEY_Z)
+			check(snapshot() == before, "undo transition")
+			turns += 1
+	print("transitions L", n + 1, " flip_undo=", turns, " locked=", locked)
+
+
+func hit_test() -> void:
+	context = "mirror hit test"
+	var pos := point(15)
+	var before := snapshot()
+	click(pos + Vector2(35, 0))
+	check(snapshot() == before, "outside mirror must not flip")
+	game.start(0)
+	click(pos + Vector2(32, 0))
+	check(game.moves == 1 and game.bits == 2, "inside mirror must flip")
+	click(pos + Vector2(33, 0))
+	check(game.moves == 2 and game.bits == 3, "mirror edge must flip")
+	game.start(0)
+
+
 func replay(n: int) -> void:
 	context = "input L%d" % (n + 1)
 	check(game.level == n and game.moves == 0 and game.bits == INIT[n], "stage transition")
@@ -148,20 +207,28 @@ func replay(n: int) -> void:
 	check(game.moves == 1 and not game.won, "one flip")
 	key(KEY_Z)
 	check(game.bits == INIT[n] and game.path == initial_path and game.moves == 0, "undo path")
-	click(first)
-	click(first)
-	check(game.bits == INIT[n] and game.moves == 2, "two turns count twice")
-	# Surplus moves must not block a legal solution. Walk back across the win.
-	for id in STEPS[n]:
+	# Keep a snapshot before every input, including repeated turns and the win.
+	var prior: Array[Dictionary] = []
+	for id in [STEPS[n][0], STEPS[n][0]] + STEPS[n]:
+		prior.append(snapshot())
 		click(point(id))
+		if prior.size() == 2:
+			check(game.bits == INIT[n] and game.moves == 2, "two turns count twice")
 	check(game.won and game.moves == STEPS[n].size() + 2, "over par win")
-	for i in STEPS[n].size() + 2:
+	while not prior.is_empty():
 		key(KEY_Z)
+		check(snapshot() == prior.pop_back(), "undo must restore every intermediate state")
 	check(game.bits == INIT[n] and game.path == initial_path and game.moves == 0 and not game.won and game.history.is_empty(), "full undo")
 	click(first)
 	click(Vector2(340, 590))
 	check(game.bits == INIT[n] and game.history.is_empty(), "button reset")
 	if n > 0:
+		var opening := snapshot()
+		click(point(SHORTCUT[n][0]))
+		if n == 2:
+			check(opening.lit == 2 and game.lit_count == 1, "L3 node drop")
+		key(KEY_Z)
+		check(snapshot() == opening, "restore nodes on undo")
 		for id in SHORTCUT[n]:
 			click(point(id))
 		check(game.path[-1] == Vector2(800, 182 + 80 * SPEC[n][1]), "shortcut reaches ring")
@@ -188,7 +255,17 @@ func replay(n: int) -> void:
 
 func _initialize() -> void:
 	create_timer(15).timeout.connect(func(): quit(2))
-	game = preload("res://main.tscn").instantiate()
+	var entry: String = ProjectSettings.get_setting("application/run/main_scene", "")
+	if entry.is_empty() or not ResourceLoader.exists(entry, "PackedScene"):
+		printerr("FAIL missing project entry scene")
+		quit(1)
+		return
+	var scene := load(entry) as PackedScene
+	if scene == null or scene.resource_path != "res://main.tscn":
+		printerr("FAIL expected main.tscn as project entry scene")
+		quit(1)
+		return
+	game = scene.instantiate()
 	root.add_child(game)
 	await process_frame
 	check(game.LEVELS == SPEC and game.BEACONS == NODES and game.INITIAL == INIT, "level contract")
@@ -196,10 +273,14 @@ func _initialize() -> void:
 	for n in 3:
 		sweep(n, true)
 		sweep(n, false)
+		check_transitions(n)
 	probe_cycle()
 	keyboard_check()
+	hit_test()
 	for n in 3:
 		replay(n)
 	check(game.level == 0 and game.moves == 0 and not game.won, "replay")
+	if failures == 0:
+		print("PASS project entry, mirror boundary, PAR, solver isolation and undo snapshots")
 	print("PASS 84 baseline + 324 reference, cycle, input and replay" if failures == 0 else "FAIL count=%d" % failures)
 	quit(0 if failures == 0 else 1)

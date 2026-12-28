@@ -32,7 +32,7 @@ godot --path reference
 ## 如何确认通过
 
 - 起始工程只检查可启动、可翻转、可重置。输出应包含 `PASS starter input and reset`。[实测原文](evidence/smoke.txt)
-- 完整验收检查历史布局 84 种和正式布局 324 种状态、循环、预设输入、撤销、重置与关卡推进。输出应以 `PASS 84 baseline + 324 reference, cycle, input and replay` 结束。[实测原文](evidence/verify.txt)
+- 完整验收检查工程入口、历史布局 84 种和正式布局 324 种状态。另对正式关卡逐一执行 2,424 次翻转与对应撤销，检查 16 次胜后锁定，复验镜面点击边界、循环、重置与关卡推进。输出应以 `PASS 84 baseline + 324 reference, cycle, input and replay` 结束。[实测原文](evidence/verify.txt)
 - 两项都要求进程退出码为 0 且无脚本报错。测试脚本报告的断言失败返回 1。静默、超时或缺少 PASS 均不算通过。
 
 有图形显示时，可选择自动试玩。脚本向游戏窗口内部注入操作，不控制桌面鼠标。省略 `-- --fast` 可逐场景观察，每个检查点停留约 1.4 秒。

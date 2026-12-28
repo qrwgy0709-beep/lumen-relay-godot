@@ -12,6 +12,7 @@ const TITLES = ["First light", "Switchback", "High orbit"]
 const GRID = Rect2i(0, 0, 7, 5)
 const ORIGIN = Vector2(240, 182)
 const PITCH = 80
+const MIRROR_RADIUS := 33.0
 const UNDO_BOX = Rect2(154, 560, 130, 50)
 const RESET_BOX = Rect2(295, 560, 145, 50)
 const NEXT_BOX = Rect2(610, 560, 202, 50)
@@ -157,7 +158,7 @@ func click_at(point: Vector2) -> void:
 		advance()
 	else:
 		for k in LEVELS[level][2].size():
-			if point.distance_to(center(LEVELS[level][2][k])) < 37:
+			if point.distance_to(center(LEVELS[level][2][k])) <= MIRROR_RADIUS:
 				focus_mirror = k
 				flip(k)
 				return
@@ -230,8 +231,8 @@ func draw_board() -> void:
 		var v := Vector2(21, 21 if bits & (1 << k) else -21)
 		if keyboard_mode and focus_mirror == k:
 			draw_arc(p, 36, 0, TAU, 48, SUN, 3, true)
-		draw_circle(p, 33, Color("244660"))
-		draw_arc(p, 32, 0, TAU, 48, Color("447798"), 2, true)
+		draw_circle(p, MIRROR_RADIUS, Color("244660"))
+		draw_arc(p, MIRROR_RADIUS - 1, 0, TAU, 48, Color("447798"), 2, true)
 		draw_line(p - v, p + v, Color.WHITE, 6, true)
 		draw_circle(p + v, 4, SUN)
 	for id in BEACONS[level]:

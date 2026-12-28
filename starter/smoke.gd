@@ -21,7 +21,17 @@ func reset_level() -> void:
 
 func _initialize() -> void:
 	create_timer(10).timeout.connect(func(): quit(2))
-	var game = preload("res://main.tscn").instantiate()
+	var entry: String = ProjectSettings.get_setting("application/run/main_scene", "")
+	if entry.is_empty() or not ResourceLoader.exists(entry, "PackedScene"):
+		printerr("FAIL missing project entry scene")
+		quit(1)
+		return
+	var scene := load(entry) as PackedScene
+	if scene == null or scene.resource_path != "res://main.tscn":
+		printerr("FAIL expected main.tscn as project entry scene")
+		quit(1)
+		return
+	var game = scene.instantiate()
 	root.add_child(game)
 	await process_frame
 	for n in 3:
